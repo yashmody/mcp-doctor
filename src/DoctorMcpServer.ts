@@ -4,11 +4,10 @@
 // Handles: on-connect probe, doctor_* tools, runtime healing.
 // ─────────────────────────────────────────────────────────
 
-import { Server } from '@modelcontextprotocol/sdk/server/index.js';
+import { Server, type ServerOptions } from '@modelcontextprotocol/sdk/server/index.js';
 import {
   ListToolsRequestSchema,
   CallToolRequestSchema,
-  type ServerOptions,
   type Implementation,
 } from '@modelcontextprotocol/sdk/types.js';
 import { healingLoop, runChecks, runFixes, runVerify, isEnvironmentError } from './engine/index.js';
