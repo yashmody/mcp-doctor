@@ -9,13 +9,24 @@ import {
   ListToolsRequestSchema,
   CallToolRequestSchema,
   type Implementation,
+  type Tool,
+  type CallToolResult,
 } from '@modelcontextprotocol/sdk/types.js';
 import { healingLoop, runChecks, runFixes, runVerify, isEnvironmentError } from './engine/index.js';
 import { loadConfigRules } from './engine/config-loader.js';
 import type { DoctorRule, DoctorOptions, DoctorReport, HealthManifest } from './types.js';
 
+/**
+ * Handler for a tool registered via {@link DoctorMcpServer.registerTool}.
+ * Return a full `CallToolResult` (`{ content: [...] }`) or any raw value —
+ * raw values are wrapped as JSON text automatically.
+ */
+export type ToolHandler = (
+  args: Record<string, unknown> | undefined,
+) => Promise<unknown> | unknown;
+
 // ── Doctor tool descriptors (injected into ListTools) ─────
-const DOCTOR_TOOLS = [
+const DOCTOR_TOOLS: Tool[] = [
   {
     name: 'doctor_check',
     description: 'Run all environment health checks for this MCP. Returns a structured manifest of pass/warn/fail items.',
@@ -45,7 +56,18 @@ const DOCTOR_TOOLS = [
     description: 'Return a human-readable markdown report of all check results, auto-fixes applied, and action items requiring human intervention.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
   },
-] as const;
+];
+
+const DOCTOR_TOOL_NAMES = new Set(DOCTOR_TOOLS.map(t => t.name));
+
+/** Normalise an author handler's return value into a CallToolResult. */
+function toCallToolResult(raw: unknown): CallToolResult {
+  if (raw && typeof raw === 'object' && Array.isArray((raw as { content?: unknown }).content)) {
+    return raw as CallToolResult;
+  }
+  const text = typeof raw === 'string' ? raw : JSON.stringify(raw, null, 2);
+  return { content: [{ type: 'text', text }] };
+}
 
 // ─────────────────────────────────────────────────────────
 
@@ -55,6 +77,8 @@ export class DoctorMcpServer extends Server {
   protected readonly doctorOpts: Required<DoctorOptions>;
 
   private _rules: DoctorRule[] = [];
+  private _authorTools: Tool[] = [];
+  private _authorHandlers = new Map<string, { handler: ToolHandler; heal: boolean }>();
   private _lastManifest: HealthManifest | null = null;
   private _lastReport: DoctorReport | null = null;
   private _configLoaded = false;
@@ -92,6 +116,27 @@ export class DoctorMcpServer extends Server {
     return this;
   }
 
+  /**
+   * Register an MCP tool alongside the built-in doctor_* tools.
+   *
+   * Use this INSTEAD of calling `setRequestHandler(ListToolsRequestSchema, …)`
+   * or `setRequestHandler(CallToolRequestSchema, …)` yourself — those overwrite
+   * the doctor handlers and the doctor_* tools silently disappear. registerTool
+   * merges your tool into the same handlers the base class owns.
+   *
+   * By default the handler is wrapped in {@link withHealing} so environment
+   * errors trigger an auto-fix and a single retry. Pass `{ heal: false }` to
+   * opt out.
+   */
+  registerTool(tool: Tool, handler: ToolHandler, opts: { heal?: boolean } = {}): this {
+    if (DOCTOR_TOOL_NAMES.has(tool.name)) {
+      throw new Error(`Tool name "${tool.name}" is reserved by mcp-doctor`);
+    }
+    this._authorTools.push(tool);
+    this._authorHandlers.set(tool.name, { handler, heal: opts.heal ?? true });
+    return this;
+  }
+
   /** Load rules from doctor.config.json (Pattern 3) */
   async loadConfig(configPath?: string): Promise<this> {
     const { rules } = await loadConfigRules(configPath, process.cwd());
@@ -108,7 +153,7 @@ export class DoctorMcpServer extends Server {
   }
 
   /** Wrap a tool handler with runtime self-healing */
-  protected withHealing<T>(toolName: string, fn: () => Promise<T>): () => Promise<T> {
+  withHealing<T>(toolName: string, fn: () => Promise<T>): () => Promise<T> {
     return async () => {
       try {
         return await fn();
@@ -136,13 +181,13 @@ export class DoctorMcpServer extends Server {
   // ── Private: inject doctor_* tools ────────────────────
 
   private _injectDoctorTools(): void {
-    // ── ListTools — append doctor tools ─────────────────
+    // ── ListTools — doctor tools + author-registered tools ──
     this.setRequestHandler(ListToolsRequestSchema, async () => {
-      return { tools: [...DOCTOR_TOOLS] };
+      return { tools: [...DOCTOR_TOOLS, ...this._authorTools] };
     });
 
-    // ── CallTool — handle doctor_ calls ─────────────────
-    this.setRequestHandler(CallToolRequestSchema, async (req) => {
+    // ── CallTool — handle doctor_ calls, then author tools ──
+    this.setRequestHandler(CallToolRequestSchema, async (req): Promise<CallToolResult> => {
       const { name, arguments: args } = req.params;
 
       switch (name) {
@@ -169,14 +214,18 @@ export class DoctorMcpServer extends Server {
         }
 
         case 'doctor_report': {
-          const { healingLoop: loop } = await import('./engine/index.js');
-          const report = await loop(this._rules, this.mcpName, this.mcpVersion, this.doctorOpts);
+          const report = await healingLoop(this._rules, this.mcpName, this.mcpVersion, this.doctorOpts);
           this._lastReport = report;
           return { content: [{ type: 'text', text: report.markdown }] };
         }
 
-        default:
-          throw new Error(`Unknown tool: ${name}`);
+        default: {
+          const entry = this._authorHandlers.get(name);
+          if (!entry) throw new Error(`Unknown tool: ${name}`);
+          const invoke = () => Promise.resolve(entry.handler(args));
+          const run = entry.heal ? this.withHealing(name, invoke) : invoke;
+          return toCallToolResult(await run());
+        }
       }
     });
   }
@@ -188,8 +237,7 @@ export class DoctorMcpServer extends Server {
       console.error(`[mcp-doctor] Running on-connect probe for ${this.mcpName}…`);
     }
 
-    const { healingLoop: loop } = await import('./engine/index.js');
-    const report = await loop(this._rules, this.mcpName, this.mcpVersion, this.doctorOpts);
+    const report = await healingLoop(this._rules, this.mcpName, this.mcpVersion, this.doctorOpts);
     this._lastReport  = report;
     this._lastManifest = report.manifest;
 

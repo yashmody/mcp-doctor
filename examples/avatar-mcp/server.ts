@@ -8,7 +8,6 @@
 // ─────────────────────────────────────────────────────────
 
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
-import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
 import {
   DoctorMcpServer,
   envVarRule,
@@ -125,59 +124,48 @@ server.registerRules([
 ]);
 
 // ── Register Avatar's actual tools ────────────────────────
-// Wrapped in withHealing() so runtime env errors auto-heal
+// registerTool keeps the doctor_* tools intact and auto-wraps each
+// handler in withHealing() (env error → auto-fix → retry once).
+// Return any value — it's serialised to a tool result automatically.
 
-server.setRequestHandler(ListToolsRequestSchema, async () => ({
-  tools: [
-    {
-      name: 'avatar_auth_init',
-      description: 'Initialise a biometric authentication session',
-      inputSchema: {
-        type: 'object',
-        properties: { user_id: { type: 'string' } },
-        required: ['user_id'],
-      },
+server.registerTool(
+  {
+    name: 'avatar_auth_init',
+    description: 'Initialise a biometric authentication session',
+    inputSchema: {
+      type: 'object',
+      properties: { user_id: { type: 'string' } },
+      required: ['user_id'],
     },
-    {
-      name: 'avatar_verify',
-      description: 'Verify a biometric facehash against the stored DID',
-      inputSchema: {
-        type: 'object',
-        properties: {
-          session_id: { type: 'string' },
-          facehash:   { type: 'string' },
-        },
-        required: ['session_id', 'facehash'],
+  },
+  async (args) => {
+    // Real implementation would call Lambda auth-init
+    return {
+      session_id: `sess_${Date.now()}`,
+      ws_endpoint: process.env.WEBSOCKET_ENDPOINT,
+      did: `did:avtr:${(args as { user_id: string }).user_id}`,
+    };
+  },
+);
+
+server.registerTool(
+  {
+    name: 'avatar_verify',
+    description: 'Verify a biometric facehash against the stored DID',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        session_id: { type: 'string' },
+        facehash:   { type: 'string' },
       },
+      required: ['session_id', 'facehash'],
     },
-  ],
-}));
-
-server.setRequestHandler(CallToolRequestSchema, async (req) => {
-  const { name, arguments: args } = req.params;
-
-  // withHealing wraps each handler: on env error → auto-fix → retry
-  const handlers: Record<string, () => Promise<unknown>> = {
-    avatar_auth_init: server['withHealing']('avatar_auth_init', async () => {
-      // Real implementation would call Lambda auth-init
-      return {
-        session_id: `sess_${Date.now()}`,
-        ws_endpoint: process.env.WEBSOCKET_ENDPOINT,
-        did: `did:avtr:${(args as any).user_id}`,
-      };
-    }),
-
-    avatar_verify: server['withHealing']('avatar_verify', async () => {
-      // Real implementation would verify facehash against stored template
-      return { verified: true, confidence: 0.97, timestamp: new Date().toISOString() };
-    }),
-  };
-
-  const handler = handlers[name];
-  if (!handler) throw new Error(`Unknown tool: ${name}`);
-  const result = await handler();
-  return { content: [{ type: 'text', text: JSON.stringify(result, null, 2) }] };
-});
+  },
+  async () => {
+    // Real implementation would verify facehash against stored template
+    return { verified: true, confidence: 0.97, timestamp: new Date().toISOString() };
+  },
+);
 
 // ── Boot ──────────────────────────────────────────────────
 await server.start();   // runs on-connect probe: check → fix → notify
