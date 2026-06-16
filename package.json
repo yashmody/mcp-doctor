@@ -1,5 +1,5 @@
 {
-  "name": "mcp-doctor",
+  "name": "@yashmody/mcp-doctor",
   "version": "1.0.0",
   "description": "Self-healing environment diagnostic layer for any MCP server. Auto-detects, fixes, and guides humans through environment issues.",
   "type": "module",

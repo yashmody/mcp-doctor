@@ -15,7 +15,7 @@ import {
   networkRule,
   schemaVersionRule,
   pathRule,
-} from 'mcp-doctor';
+} from '@yashmody/mcp-doctor';
 
 // ── Build the server ──────────────────────────────────────
 

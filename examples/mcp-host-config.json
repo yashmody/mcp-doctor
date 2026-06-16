@@ -39,7 +39,7 @@
         },
         "my-mcp-doctor": {
           "command": "npx",
-          "args": ["mcp-doctor", "sidecar", "--config", "./my-mcp/doctor.config.json"]
+          "args": ["@yashmody/mcp-doctor", "sidecar", "--config", "./my-mcp/doctor.config.json"]
         }
       }
     }
