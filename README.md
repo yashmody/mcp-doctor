@@ -36,7 +36,7 @@ Run `mcp-doctor` as a separate MCP alongside any existing MCP. Register both in 
     "your-mcp": { "command": "node", "args": ["./your-mcp/server.js"] },
     "your-mcp-doctor": {
       "command": "npx",
-      "args": ["mcp-doctor", "sidecar", "--config", "./your-mcp/doctor.config.json"]
+      "args": ["@yashmody/mcp-doctor", "sidecar", "--config", "./your-mcp/doctor.config.json"]
     }
   }
 }
@@ -51,7 +51,7 @@ No changes to `your-mcp`. The doctor runs alongside it with a `doctor.config.jso
 Extend `DoctorMcpServer` instead of the raw MCP `Server`. You get all four doctor tools automatically, then register your domain rules:
 
 ```ts
-import { DoctorMcpServer, envVarRule, networkRule, pathRule } from 'mcp-doctor';
+import { DoctorMcpServer, envVarRule, networkRule, pathRule } from '@yashmody/mcp-doctor';
 
 const server = new DoctorMcpServer(
   { name: 'my-mcp', version: '1.0.0' },
@@ -140,19 +140,19 @@ await server.start();
 
 ```bash
 # Initialise a doctor.config.json
-npx mcp-doctor init --name my-mcp
+npx @yashmody/mcp-doctor init --name my-mcp
 
 # Run checks and print results
-npx mcp-doctor check
+npx @yashmody/mcp-doctor check
 
 # Auto-fix what's possible, print human steps for the rest
-npx mcp-doctor fix
+npx @yashmody/mcp-doctor fix
 
 # Full markdown report
-npx mcp-doctor report
+npx @yashmody/mcp-doctor report
 
 # Run as a standalone sidecar MCP server (Pattern 1)
-npx mcp-doctor sidecar --config ./doctor.config.json
+npx @yashmody/mcp-doctor sidecar --config ./doctor.config.json
 ```
 
 ---
@@ -174,7 +174,7 @@ npx mcp-doctor sidecar --config ./doctor.config.json
 ## Writing a custom rule
 
 ```ts
-import type { DoctorRule } from 'mcp-doctor';
+import type { DoctorRule } from '@yashmody/mcp-doctor';
 
 const myRule: DoctorRule = {
   id: 'my:cert-expiry',

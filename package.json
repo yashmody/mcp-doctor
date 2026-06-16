@@ -1,10 +1,13 @@
 {
-  "name": "mcp-doctor",
+  "name": "@yashmody/mcp-doctor",
   "version": "1.0.0",
   "description": "Self-healing environment diagnostic layer for any MCP server. Auto-detects, fixes, and guides humans through environment issues.",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
   "exports": {
     ".": {
       "import": "./dist/index.js",
@@ -19,19 +22,26 @@
   },
   "scripts": {
     "build": "tsc",
+    "prepublishOnly": "npm run build",
     "dev": "tsc --watch",
     "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js"
   },
-  "keywords": ["mcp", "model-context-protocol", "doctor", "self-healing", "diagnostics"],
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "doctor",
+    "self-healing",
+    "diagnostics"
+  ],
   "license": "MIT",
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.0.0",
-    "chalk": "^5.3.0",
     "semver": "^7.6.0"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
     "@types/semver": "^7.5.0",
-    "typescript": "^5.4.0"
+    "typescript": "^5.4.0",
+    "ws": "^8.21.0"
   }
 }

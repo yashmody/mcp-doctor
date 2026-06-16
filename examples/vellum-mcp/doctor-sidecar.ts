@@ -5,8 +5,8 @@
 // Register both in your MCP host config.
 // ─────────────────────────────────────────────────────────
 
-import { runSidecar }           from 'mcp-doctor';
-import { envVarRule, networkRule, pathRule, npmPackageRule } from 'mcp-doctor';
+import { runSidecar }           from '@yashmody/mcp-doctor';
+import { envVarRule, networkRule, pathRule, npmPackageRule } from '@yashmody/mcp-doctor';
 
 // Run as a standalone MCP doctor sidecar for Vellum
 await runSidecar({

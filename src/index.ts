@@ -5,6 +5,7 @@
 
 // Core class (Pattern 2 + 3)
 export { DoctorMcpServer } from './DoctorMcpServer.js';
+export type { ToolHandler } from './DoctorMcpServer.js';
 
 // Sidecar runner (Pattern 1)
 export { runSidecar } from './sidecar.js';

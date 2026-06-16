@@ -53,7 +53,7 @@ async function cmdInit() {
   console.log(`  1. Edit doctor.config.json to match your MCP's requirements`);
   console.log(`  2. Run ${bold('mcp-doctor check')} to see current health`);
   console.log(`  3. In your MCP server, add:\n`);
-  console.log(`     import { DoctorMcpServer } from 'mcp-doctor';`);
+  console.log(`     import { DoctorMcpServer } from '@yashmody/mcp-doctor';`);
   console.log(`     export const server = new DoctorMcpServer(...);`);
   console.log(`     await server.loadConfig();`);
   console.log(`     await server.start();\n`);

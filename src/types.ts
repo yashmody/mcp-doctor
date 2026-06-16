@@ -17,6 +17,7 @@ export interface CheckResult {
   required?: string;       // what was expected
   message?: string;        // extra detail on failure
   autoFixable: boolean;
+  humanSteps?: string[];   // ordered steps for the human when not auto-fixable
 }
 
 // ── Single fix result ─────────────────────────────────────
