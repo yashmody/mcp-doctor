@@ -1,0 +1,68 @@
+{
+  "_comment": "MCP host configuration examples — Claude Desktop / Claude Code",
+
+  "examples": {
+
+    "pattern1_sidecar": {
+      "_comment": "Pattern 1: Doctor runs as a separate MCP alongside your existing MCP. Zero changes to vellum-mcp.",
+      "mcpServers": {
+        "vellum-mcp": {
+          "command": "node",
+          "args": ["./vellum-mcp/dist/server.js"]
+        },
+        "vellum-doctor": {
+          "command": "node",
+          "args": ["./vellum-mcp/dist/doctor-sidecar.js"]
+        }
+      }
+    },
+
+    "pattern2_extended": {
+      "_comment": "Pattern 2+3: avatar-mcp extends DoctorMcpServer and loads doctor.config.json. Doctor tools are built in.",
+      "mcpServers": {
+        "avatar-mcp": {
+          "command": "node",
+          "args": ["./avatar-mcp/dist/server.js"],
+          "env": {
+            "NODE_ENV": "production"
+          }
+        }
+      }
+    },
+
+    "pattern3_config_only": {
+      "_comment": "Pattern 3: Use the mcp-doctor CLI as a sidecar, reading doctor.config.json from any directory.",
+      "mcpServers": {
+        "my-mcp": {
+          "command": "node",
+          "args": ["./my-mcp/dist/server.js"]
+        },
+        "my-mcp-doctor": {
+          "command": "npx",
+          "args": ["mcp-doctor", "sidecar", "--config", "./my-mcp/doctor.config.json"]
+        }
+      }
+    }
+  },
+
+  "claude_desktop_real_example": {
+    "_comment": "Copy this block into ~/Library/Application Support/Claude/claude_desktop_config.json",
+    "mcpServers": {
+      "avatar-mcp": {
+        "command": "node",
+        "args": ["/path/to/avatar-mcp/dist/server.js"],
+        "env": {
+          "AVATAR_API_KEY": "your-key-here",
+          "AWS_REGION": "us-east-1",
+          "WEBSOCKET_ENDPOINT": "wss://your.endpoint/ws",
+          "AVATAR_FACEHASH_SALT": "your-32-char-salt"
+        }
+      }
+    }
+  },
+
+  "agent_system_prompt_addition": {
+    "_comment": "Add this to your system prompt to teach the agent to use doctor tools",
+    "text": "When using any MCP that exposes doctor_check, doctor_fix, doctor_verify, doctor_report tools:\n\n1. On first use, call doctor_check to confirm the environment is healthy.\n2. If any tool call returns an error or unexpected result, immediately call doctor_check.\n3. If doctor_check shows warn or fail items, call doctor_fix with the failed item_ids.\n4. Call doctor_verify to confirm fixes worked, then retry the original tool.\n5. If doctor_verify still shows failures, call doctor_report and surface the markdown output to the user as formatted action steps they must complete.\n6. Never retry a failed tool more than once without running the doctor loop first."
+  }
+}

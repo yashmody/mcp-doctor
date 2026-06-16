@@ -1,0 +1,64 @@
+{
+  "$schema": "https://mcp-doctor.dev/schema/v1.json",
+  "mcpName": "avatar-mcp",
+  "version": "2.1.0",
+
+  "requiredEnvVars": [
+    {
+      "name": "AVATAR_API_KEY",
+      "severity": "error",
+      "hint": "Get from Avatar dashboard → Settings → API Keys",
+      "docUrl": "https://docs.avatar.biometric/api-keys",
+      "secret": true
+    },
+    {
+      "name": "WEBSOCKET_ENDPOINT",
+      "severity": "error",
+      "hint": "Format: wss://your-region.avatar.biometric/ws"
+    },
+    {
+      "name": "AWS_REGION",
+      "severity": "warn",
+      "default": "us-east-1"
+    },
+    {
+      "name": "AVATAR_FACEHASH_SALT",
+      "severity": "error",
+      "hint": "Generate: node -e \"console.log(require('crypto').randomBytes(32).toString('hex'))\"",
+      "secret": true
+    }
+  ],
+
+  "requiredDeps": [
+    { "type": "node",   "name": "node",   "version": ">=18",  "severity": "error" },
+    { "type": "npm",    "name": "ws",     "version": ">=8.0", "severity": "error" },
+    { "type": "npm",    "name": "semver", "version": ">=7.0", "severity": "warn"  }
+  ],
+
+  "requiredPaths": [
+    { "path": "./tmp/sessions", "mode": "rw", "autoCreate": true,  "severity": "error" },
+    { "path": "./tmp/logs",     "mode": "rw", "autoCreate": true,  "severity": "warn"  },
+    { "path": "./certs",        "mode": "r",  "autoCreate": false, "severity": "error" }
+  ],
+
+  "requiredNetwork": [
+    { "host": "api.anthropic.com",             "port": 443, "severity": "error" },
+    { "host": "lambda.us-east-1.amazonaws.com","port": 443, "severity": "warn"  }
+  ],
+
+  "schemaVersion": {
+    "current": 3,
+    "migrationScript": "./scripts/migrate.js",
+    "severity": "error"
+  },
+
+  "customChecks": [
+    {
+      "id": "avatar:pqc-keys",
+      "description": "Post-quantum cryptography key files present",
+      "checkScript": "./checks/pqc-keys.js",
+      "severity": "error",
+      "autoFix": false
+    }
+  ]
+}
