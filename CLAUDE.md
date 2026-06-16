@@ -89,14 +89,18 @@ class DoctorMcpServer extends Server {
   constructor(info: Implementation, options?: ServerOptions & { doctor?: DoctorOptions })
   registerRule(rule: DoctorRule): this
   registerRules(rules: DoctorRule[]): this
+  registerTool(tool: Tool, handler: ToolHandler, opts?: { heal?: boolean }): this
   async loadConfig(configPath?: string): Promise<this>   // reads doctor.config.json
   async start(): Promise<void>                           // fires on-connect probe
-  protected withHealing<T>(toolName: string, fn: () => Promise<T>): () => Promise<T>
+  withHealing<T>(toolName: string, fn: () => Promise<T>): () => Promise<T>
 }
 ```
 
-`_injectDoctorTools()` is called in constructor — registers ListTools and CallTool handlers
-for doctor_check / doctor_fix / doctor_verify / doctor_report automatically.
+`_injectDoctorTools()` is called in constructor — registers a single ListTools/CallTool pair
+that serves doctor_check / doctor_fix / doctor_verify / doctor_report AND merges in any tools
+added via `registerTool()`. Authors must use `registerTool()` (not `setRequestHandler()`, which
+would overwrite these handlers). Each `registerTool` handler auto-wraps in `withHealing()` by
+default (opt out with `{ heal: false }`) and may return a raw value or a full CallToolResult.
 
 `_runConnectProbe()` is called by `start()` — runs healingLoop, logs to stderr, optionally
 sends `notifications/doctor/health` MCP notification to the agent.
@@ -171,16 +175,16 @@ mcp-doctor sidecar [--config <path>]    runSidecar() → stdio MCP server
 5. Connects to `StdioServerTransport`
 
 ## Known issues / TODO
-- `DoctorMcpServer._injectDoctorTools()` overrides ListTools entirely — MCP authors must
-  manually spread their own tools into the handler or override after calling `super`. This is
-  the primary area needing improvement: a merging ListTools handler that combines doctor tools
-  + author tools without authors having to re-implement ListTools.
-- `withHealing()` is `protected` — accessible via `server['withHealing']` from outside the class
-  (used in avatar-mcp example). Consider making it public.
 - `notifications/doctor/health` notification is cast with `as any` — MCP SDK doesn't type
   custom notification methods. Could define a typed extension.
-- No test suite yet. Engine functions (runChecks, runFixes, runVerify) are pure and easily unit-testable.
-- `chalk` is listed as a dependency but not actually used — CLI uses raw ANSI escape codes instead. Remove it.
+- No test suite yet. Engine functions (runChecks, runFixes, runVerify) are pure and easily
+  unit-testable; the `test` script still points at jest, which isn't installed.
+
+### Resolved
+- Tool merging — authors call `registerTool()` and the base class merges author tools with the
+  doctor tools in one ListTools/CallTool pair (no more clobbering); reserved doctor_* names rejected.
+- `withHealing()` is now public; `registerTool()` auto-wraps handlers in it by default.
+- `chalk` removed — the CLI uses raw ANSI escape codes.
 
 ## Build
 ```bash
